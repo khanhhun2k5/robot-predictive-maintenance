@@ -1,0 +1,1 @@
+﻿session_id,motor_id,episode,onset_observed,first_label_1_s,last_label_1_s,first_alert_in_episode_s,first_active_in_episode_s,active_at_onset,delay_s,fault_s,active_fault_s,fault_state_recall,detected_within_15s

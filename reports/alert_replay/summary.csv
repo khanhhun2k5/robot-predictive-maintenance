@@ -1,0 +1,7 @@
+﻿scenario,evaluation,sessions,fault_episodes,observed_onsets,detected_observed,episodes_with_active,false_alerts,motor_hours,normal_motor_hours,fault_s,active_fault_s,active_normal_s,false_per_motor_hour,false_per_normal_motor_hour,onset_recall,median_delay_s,p90_delay_s,left_censored_episodes,left_censored_with_active,left_censored_state_recall,fault_state_recall
+include_heavy,all,23,19,17,7,7,3,6.618089,6.134789,1739.878662,28.487124,1.100185,0.453303,0.489014,0.411765,2.000278,6.166454,2,0,0.000000,0.016373
+include_heavy,without_heavy,22,12,12,7,7,3,5.485056,5.435965,176.726482,28.487124,1.100185,0.546941,0.551880,0.583333,2.000278,6.166454,0,0,,0.161193
+include_heavy,heavy_only,1,7,5,0,0,0,1.133033,0.698824,1563.152180,0.000000,0.000000,0.000000,0.000000,0.000000,,,2,0,0.000000,0.000000
+exclude_heavy,all,23,19,17,5,5,3,6.618089,6.134789,1739.878662,16.000017,1.100185,0.453303,0.489014,0.294118,2.000028,2.659979,2,0,0.000000,0.009196
+exclude_heavy,without_heavy,22,12,12,5,5,3,5.485056,5.435965,176.726482,16.000017,1.100185,0.546941,0.551880,0.416667,2.000028,2.659979,0,0,,0.090535
+exclude_heavy,heavy_only,1,7,5,0,0,0,1.133033,0.698824,1563.152180,0.000000,0.000000,0.000000,0.000000,0.000000,,,2,0,0.000000,0.000000

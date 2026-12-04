@@ -1,0 +1,3 @@
+﻿scope,sessions,pairs,samples,labeled_samples,scored_pairs,scored_sessions,lookback_s,threshold,hold_s,alerts,motor_hours,scored_motor_hours,fault_episodes,observed_onsets,detected_within_15s,false_alerts,normal_motor_hours,fault_state_recall,false_per_motor_hour,median_delay_s,left_censored_episodes,left_censored_state_recall
+new_sessions,8,48.000000000,84942.000000000,0.000000000,0.000000000,0,5,5.000000000,0.500000000,8.000000000,2.377580550,,,,,,,,,,,
+train_leave_one_session_out,23,,,,,23,5,,0.500000000,,6.618089000,6.618089000,19.000000000,17.000000000,7.000000000,3.000000000,6.134789000,0.016373000,0.453303000,2.000278000,2.000000000,0.000000000
