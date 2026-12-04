@@ -24,19 +24,7 @@ tests/             # Kiểm thử
 
 Các tệp đo có dạng `data/raw/<train|test>/<mã phiên>/data_motor_<1–6>.csv`. Mã Python dùng các hằng đường dẫn từ `src.paths`, ví dụ `TRAIN_DATA_DIR` để đọc dữ liệu huấn luyện và `PROCESSED_DATA_DIR` để lưu dữ liệu đã xử lý.
 
-## Chuẩn bị dữ liệu
-
-Tải bộ dữ liệu [Robot predictive maintenance – Season 2024](https://www.kaggle.com/competitions/robot-predictive-maintenance-season-2024/data)
-và đặt `train/`, `test/` và `sample_submission.csv` trong `data/raw/`.
-Từ thư mục gốc dự án, tạo kho DuckDB để chạy lại các notebook.
-
-```powershell
-python -m pip install duckdb pandas numpy openpyxl
-python -c "from src.ingestion.warehouse import build_warehouse; build_warehouse()"
-```
-
-## Đồ thị tri thức
-
-Mở [graph.html](graphify-out/graph.html) trong trình duyệt hoặc đọc
-[báo cáo đồ thị](graphify-out/GRAPH_REPORT.md). Chạy `graphify update .`
-sau khi thay đổi mã.
+## Tiến độ:
+* Chọn dataset, xử lý bằng SQL, và khám phá dữ liệu.
+* Chạy một số mô hình phân tích, đang trong quá trình đánh giá.
+* Tiếp theo: thiết kế giao diện dashboard
