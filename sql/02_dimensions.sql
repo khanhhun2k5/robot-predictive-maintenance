@@ -19,10 +19,16 @@
 -- name: dim_session
 -- 1 dòng = 1 phiên. Khóa tự nhiên (split, session_id) giữ làm thuộc tính.
 CREATE OR REPLACE TABLE dim_session AS
-WITH observed AS (
+WITH sampled AS (
     SELECT split, session_id, bool_or(label IS NOT NULL) AS has_label
     FROM samples
     GROUP BY split, session_id
+), observed AS (
+    -- Hợp với conditions: phiên khai báo mà thiếu toàn bộ CSV vẫn có khóa,
+    -- để fact_coverage ghi được 6 dòng has_samples = false (has_label = NULL).
+    SELECT split, session_id, s.has_label
+    FROM sampled s FULL OUTER JOIN (SELECT DISTINCT split, session_id FROM conditions) c
+         USING (split, session_id)
 ), failures AS (
     SELECT split, session_id,
            CAST(sum(declared_failure) AS TINYINT) AS motors_declared_failed
@@ -37,7 +43,8 @@ SELECT
     coalesce(c.operating_mode, 'Không xác định')   AS operating_mode,
     coalesce(c.session_date,
              strptime(substr(o.session_id, 1, 8), '%Y%m%d')::DATE) AS session_date,
-    CASE WHEN o.has_label THEN 'Có nhãn' ELSE 'Chưa có nhãn' END AS label_status,
+    CASE WHEN o.has_label IS NULL THEN 'Không có mẫu'
+         WHEN o.has_label THEN 'Có nhãn' ELSE 'Chưa có nhãn' END AS label_status,
     o.session_id = '${heavy_session}'              AS is_heavy_session,
     coalesce(f.motors_declared_failed, 0)          AS motors_declared_failed
 FROM observed o
@@ -162,6 +169,8 @@ SELECT * FROM (VALUES
 -- được, như số khóa mẫu bị trùng.
 CREATE OR REPLACE TABLE dim_audit AS
 SELECT
+    -- audit_key = 1: kho dựng lại toàn bộ mỗi lần build; 03_facts.sql đọc khóa
+    -- từ bảng này (max(audit_key)) nên đổi sang dạng nối thêm vẫn không lệch.
     1                                   AS audit_key,
     a.built_at,
     a.git_commit,

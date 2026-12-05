@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Xem trước hệ thống thiết kế — Cảnh báo sớm nhiệt động cơ</title>
+<style>
+  :root {
+    --page:#0e1013; --card:#191919; --raised:#23262c; --border:rgba(255,255,255,.10);
+    --ink:#efefef; --ink2:#9c9c9c; --muted:#6b6f76;
+    --normal:#8a8f98; --watch:#fbb315; --alert:#f18a59; --critical:#dc3c3d; --offline:#9887ef; --good:#0aac23;
+    --m1:#338ced; --m2:#e76624; --m3:#00a888; --m4:#d28e05; --m5:#e24d8b; --m6:#0aac23;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:32px; background:var(--page); color:var(--ink);
+         font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:18px; margin:32px 0 12px; }
+  .sub { color:var(--ink2); margin:0 0 24px; }
+  .row { display:flex; flex-wrap:wrap; gap:12px; }
+  .sw { width:150px; background:var(--card); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+  .sw b { display:block; height:56px; }
+  .sw span { display:block; padding:8px 10px; font-size:12px; color:var(--ink2); }
+  .sw span strong { color:var(--ink); display:block; font-size:13px; }
+  .banner { display:flex; align-items:center; gap:16px; padding:16px 20px; border-radius:10px;
+            background:var(--critical); color:#fff; }
+  .banner .hero { font-size:56px; font-weight:700; line-height:1; }
+  .tiles { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:12px; margin-top:12px; }
+  .tile { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 14px; position:relative; }
+  .tile.lv-alert { border-left:6px solid var(--alert); } .tile.lv-critical { border-left:6px solid var(--critical); }
+  .tile.lv-watch { border-left:6px solid var(--watch); } .tile.lv-offline { border-left:6px dashed var(--offline); }
+  .tile .name { color:var(--ink2); font-size:12px; display:flex; justify-content:space-between; }
+  .tile .val { font-size:40px; font-weight:700; line-height:1.1; margin:4px 0; }
+  .tile .val small { font-size:16px; color:var(--ink2); font-weight:500; }
+  .pill { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
+  .p-normal { background:transparent; color:var(--normal); border:1px solid var(--normal); }
+  .p-watch { background:var(--watch); color:#0b0b0b; } .p-alert { background:var(--alert); color:#fff; }
+  .p-critical { background:var(--critical); color:#fff; } .p-offline { background:transparent; color:var(--offline); border:1px dashed var(--offline); }
+  .meta { color:var(--ink2); font-size:12px; display:flex; gap:12px; }
+  .new { position:absolute; top:-8px; right:10px; background:var(--ink); color:#0b0b0b; font-size:10px; font-weight:700; padding:1px 6px; border-radius:4px; }
+  table { border-collapse:collapse; width:100%; background:var(--card); border-radius:10px; overflow:hidden; }
+  td, th { padding:8px 12px; border-bottom:1px solid var(--border); text-align:left; }
+  th { color:var(--ink2); font-weight:500; font-size:12px; } td.num { font-variant-numeric:tabular-nums; text-align:right; }
+  svg text { fill:var(--ink2); font-size:11px; }
+</style>
+</head>
+<body>
+<h1>Hệ thống thiết kế: phòng điều khiển yên lặng</h1>
+<p class="sub">Màn hình bình thường thì xám; chỉ chỗ cần hành động mới có màu (pre-attentive pop-out, von Restorff).</p>
+
+<h2>Màu trạng thái — luôn kèm icon + chữ</h2>
+<div class="row">
+  <div class="sw"><b style="background:var(--normal)"></b><span><strong>✓ Bình thường</strong>#8a8f98</span></div>
+  <div class="sw"><b style="background:var(--watch)"></b><span><strong>◉ Theo dõi</strong>#fbb315</span></div>
+  <div class="sw"><b style="background:var(--alert)"></b><span><strong>▲ Cảnh báo</strong>#f18a59</span></div>
+  <div class="sw"><b style="background:var(--critical)"></b><span><strong>🔥 Nguy hiểm</strong>#dc3c3d</span></div>
+  <div class="sw"><b style="background:var(--offline)"></b><span><strong>⊘ Mất tín hiệu</strong>#9887ef</span></div>
+  <div class="sw"><b style="background:var(--good)"></b><span><strong>✔ Đạt / đã xác nhận</strong>#0aac23</span></div>
+</div>
+
+<h2>Màu động cơ — cố định trên mọi trang (validator PASS, nền #191919)</h2>
+<div class="row">
+  <div class="sw"><b style="background:var(--m1)"></b><span><strong>Động cơ 1</strong>#338ced</span></div>
+  <div class="sw"><b style="background:var(--m2)"></b><span><strong>Động cơ 2</strong>#e76624</span></div>
+  <div class="sw"><b style="background:var(--m3)"></b><span><strong>Động cơ 3</strong>#00a888</span></div>
+  <div class="sw"><b style="background:var(--m4)"></b><span><strong>Động cơ 4</strong>#d28e05</span></div>
+  <div class="sw"><b style="background:var(--m5)"></b><span><strong>Động cơ 5</strong>#e24d8b</span></div>
+  <div class="sw"><b style="background:var(--m6)"></b><span><strong>Động cơ 6</strong>#0aac23</span></div>
+</div>
+
+<h2>Băng trạng thái + 6 ô động cơ (mẫu)</h2>
+<div class="banner"><span class="hero">2</span><div><strong>động cơ cần xử lý</strong><br>Cao nhất: Nguy hiểm — Động cơ 4</div></div>
+<div class="tiles">
+  <div class="tile"><div class="name">Động cơ 1 <span class="pill p-normal">✓ Bình thường</span></div><div class="val">44<small> °C</small></div><div class="meta"><span>+0,2/5 s</span><span>ETA —</span></div></div>
+  <div class="tile lv-watch"><div class="name">Động cơ 2 <span class="pill p-watch">◉ Theo dõi</span></div><div class="val">38<small> °C</small></div><div class="meta"><span>+2,8/5 s</span><span>ETA 52 s</span></div></div>
+  <div class="tile"><div class="name">Động cơ 3 <span class="pill p-normal">✓ Bình thường</span></div><div class="val">31<small> °C</small></div><div class="meta"><span>0,0/5 s</span><span>ETA —</span></div></div>
+  <div class="tile lv-critical"><span class="new">MỚI</span><div class="name">Động cơ 4 <span class="pill p-critical">🔥 Nguy hiểm</span></div><div class="val">52<small> °C</small></div><div class="meta"><span>+5,6/5 s</span><span>Đã vượt</span></div></div>
+  <div class="tile lv-alert"><div class="name">Động cơ 5 <span class="pill p-alert">▲ Cảnh báo</span></div><div class="val">50<small> °C</small></div><div class="meta"><span>+5,1/5 s</span><span>ETA 18 s</span></div></div>
+  <div class="tile lv-offline"><div class="name">Động cơ 6 <span class="pill p-offline">⊘ Mất tín hiệu</span></div><div class="val">—<small> °C</small></div><div class="meta"><span>4 s không có mẫu</span></div></div>
+</div>
+
+<h2>Đường nhấn mạnh + nón dự báo + vạch giới hạn</h2>
+<svg viewBox="0 0 720 200" width="720" height="200" style="background:var(--card);border-radius:10px">
+  <line x1="40" y1="40" x2="700" y2="40" stroke="#dc3c3d" stroke-dasharray="6 4"/><text x="44" y="34">Giới hạn 51 °C</text>
+  <polyline points="40,150 120,148 200,152 280,149 360,150 440,151 520,149" fill="none" stroke="#5a5e66" stroke-width="1.2"/>
+  <polyline points="40,130 120,128 200,131 280,126 360,129 440,127 520,128" fill="none" stroke="#5a5e66" stroke-width="1.2"/>
+  <polyline points="40,120 120,118 200,112 280,100 360,88 440,74 520,62" fill="none" stroke="#d28e05" stroke-width="3"/>
+  <polygon points="520,62 700,20 700,70 520,62" fill="rgba(51,140,237,.20)"/>
+  <line x1="520" y1="62" x2="700" y2="44" stroke="#338ced" stroke-width="2" stroke-dasharray="4 3"/>
+  <line x1="520" y1="12" x2="520" y2="190" stroke="#474747"/><text x="526" y="186">bây giờ</text>
+  <text x="600" y="100">dự báo 60 s</text>
+</svg>
+
+<h2>Bảng số — tabular-nums, định dạng Việt</h2>
+<table>
+  <tr><th>Động cơ</th><th>Sự cố</th><th style="text-align:right">Bắt kịp ≤ 15 s</th><th style="text-align:right">Báo giả / giờ</th><th style="text-align:right">Mẫu</th></tr>
+  <tr><td>Động cơ 4</td><td><span class="pill p-alert">▲ 3</span></td><td class="num">67 %</td><td class="num">0,42</td><td class="num">53.466</td></tr>
+  <tr><td>Động cơ 6</td><td><span class="pill p-critical">🔥 5</span></td><td class="num">40 %</td><td class="num">1,10</td><td class="num">53.466</td></tr>
+</table>
+</body>
+</html>

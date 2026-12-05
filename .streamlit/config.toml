@@ -1,0 +1,27 @@
+# Theme tối "phòng điều khiển yên lặng" — giá trị lấy từ docs/design/design-tokens.json.
+[theme]
+base = "dark"
+primaryColor = "#338ced"
+backgroundColor = "#0e1013"
+secondaryBackgroundColor = "#191919"
+textColor = "#efefef"
+font = "sans serif"
+
+[server]
+headless = true
+runOnSave = false
+port = 8501
+# Không theo dõi tệp mã nguồn: bớt một luồng quét đĩa khi phục vụ nhiều người qua link công khai.
+fileWatcherType = "none"
+# Nén websocket: mỗi giây gửi lại thẻ/biểu đồ, nén giảm băng thông qua đường hầm internet.
+enableWebsocketCompression = true
+# Ping giữ kết nối: proxy/đường hầm thường cắt websocket im lặng quá ~100 s.
+websocketPingInterval = 30
+
+[client]
+# Người xem qua link không thấy đường dẫn tệp/stack trace nếu có lỗi; menu chỉ còn mục cho người xem.
+showErrorDetails = "none"
+toolbarMode = "viewer"
+
+[browser]
+gatherUsageStats = false

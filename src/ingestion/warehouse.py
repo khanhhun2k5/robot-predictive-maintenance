@@ -44,11 +44,17 @@ from src.paths import (
 )
 
 SQL_DIR = PROJECT_ROOT / "sql"
+# Mã Python sinh fact cảnh báo: đổi logic thì kho phải build lại (trang lịch sử khớp trang trực tiếp).
+FACT_CODE_FILES = (PROJECT_ROOT / "src" / "live" / "engine.py", PROJECT_ROOT / "src" / "live" / "settings.py",
+                   PROJECT_ROOT / "src" / "ingestion" / "alert_facts.py",
+                   PROJECT_ROOT / "src" / "alerts" / "replay.py")
 DEFAULT_DB_PATH = PROCESSED_DATA_DIR / "motors.duckdb"
 SETTINGS_FILE = "00_settings.sql"
 BUILD_FILE = "01_build_tables.sql"
 DIMENSIONS_FILE = "02_dimensions.sql"
-BUILD_FILES = (SETTINGS_FILE, BUILD_FILE, DIMENSIONS_FILE)
+FACTS_FILE = "03_facts.sql"
+ALERT_FACTS_FILE = "04_alert_facts.sql"
+BUILD_FILES = (SETTINGS_FILE, BUILD_FILE, DIMENSIONS_FILE, FACTS_FILE, ALERT_FACTS_FILE)
 
 _NAME_LINE = re.compile(r"^--\s*name:\s*([A-Za-z_]\w*)\s*$", re.MULTILINE)
 _FORBIDDEN_IN_PARAM = (";", "--", "/*", "*/")
@@ -170,8 +176,9 @@ def is_stale(
     raw_dir: Path = RAW_DATA_DIR,
     sql_dir: Path = SQL_DIR,
     config_file: Path = DETECTOR_CONFIG_FILE,
+    code_files: tuple[Path, ...] = FACT_CODE_FILES,
 ) -> bool:
-    """Kho chưa có, hoặc cũ hơn dữ liệu gốc / tệp SQL dựng bảng / cấu hình bộ phát hiện."""
+    """Kho chưa có, hoặc cũ hơn dữ liệu gốc / tệp SQL / cấu hình / mã Python sinh fact cảnh báo."""
     db_path = Path(db_path)
     if not db_path.exists():
         return True
@@ -179,6 +186,7 @@ def is_stale(
         _newest_source_mtime(Path(raw_dir)),
         *((Path(sql_dir) / name).stat().st_mtime for name in BUILD_FILES),
         Path(config_file).stat().st_mtime,
+        *(Path(p).stat().st_mtime for p in code_files if Path(p).exists()),
     )
     return db_path.stat().st_mtime < newest_input
 
@@ -225,7 +233,7 @@ def _git_commit() -> str:
 def build_fingerprint(sql_dir: Path = SQL_DIR, config_file: Path = DETECTOR_CONFIG_FILE) -> str:
     """SHA-256 của các tệp SQL dựng kho và cấu hình bộ phát hiện."""
     h = hashlib.sha256()
-    for path in [*(Path(sql_dir) / name for name in BUILD_FILES), Path(config_file)]:
+    for path in [*(Path(sql_dir) / name for name in BUILD_FILES), Path(config_file), *FACT_CODE_FILES]:
         h.update(path.name.encode())
         h.update(path.read_bytes())
     return h.hexdigest()[:16]
@@ -256,7 +264,9 @@ def build_warehouse(
 ) -> Path:
     """Đọc CSV + xlsx một lần và ghi các bảng ``samples``, ``conditions``,
     ``condition_failures``, view ``samples_enriched`` và các bảng ``dim_*``
-    (sql/02_dimensions.sql) vào ``db_path``."""
+    (sql/02_dimensions.sql), các bảng ``fact_*`` cấp mẫu (sql/03_facts.sql), fact
+    cảnh báo sớm và view mart (sql/04_alert_facts.sql, nguồn từ src.ingestion.alert_facts)
+    vào ``db_path``."""
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = db_path.with_suffix(".building.duckdb")
@@ -281,6 +291,13 @@ def build_warehouse(
         con.unregister("detector_src")
         con.unregister("scenario_src")
         con.unregister("audit_src")
+        _run_file(con, Path(sql_dir) / FACTS_FILE, params)
+        # Import muộn: alert_facts → engine → replay → warehouse (tránh import vòng).
+        from src.ingestion.alert_facts import register_sources
+        registered = register_sources(con)
+        _run_file(con, Path(sql_dir) / ALERT_FACTS_FILE, params)
+        for name in registered:
+            con.unregister(name)
         con.execute("CHECKPOINT")
     finally:
         con.close()

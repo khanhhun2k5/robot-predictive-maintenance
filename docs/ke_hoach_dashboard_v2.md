@@ -52,7 +52,7 @@ Kimball khuyên triển khai từng hàng một (tr. 52). Lộ trình ở mục 
 
 | Dimension | Grain | Thuộc tính chính | Ghi chú kỹ thuật |
 |---|---|---|---|
-| `dim_session` | 1 phiên | `session_key` (surrogate), `split`, `session_id`, `description`, `operating_mode`, `session_date`, `label_status` ("Có nhãn" / "Chưa có nhãn"), `is_heavy_session`, `motors_declared_failed` | Khóa surrogate theo tr. 46. Cờ ghi dạng chữ để hiển thị trực tiếp (tr. 48). Cột `is_heavy_session` thay cho hằng mã cứng. |
+| `dim_session` | 1 phiên | `session_key` (surrogate), `split`, `session_id`, `description`, `operating_mode`, `session_date`, `label_status` ("Có nhãn" / "Chưa có nhãn" / "Không có mẫu" cho phiên chỉ có trong `Test conditions.xlsx`), `is_heavy_session`, `motors_declared_failed` | Khóa surrogate theo tr. 46. Cờ ghi dạng chữ để hiển thị trực tiếp (tr. 48). Cột `is_heavy_session` thay cho hằng mã cứng. |
 | `dim_motor` | 1 động cơ | `motor_key`, `motor_id` 1–6, `motor_label` | SCD Type 0 vì không đổi (tr. 54). Chưa rõ vị trí khớp của từng servo; để `NULL` → "Chưa xác định" (tr. 48). |
 | `dim_date` | 1 ngày | `date_key`, ngày, thứ, tuần, tháng | Chuẩn lịch theo tr. 48. Nguồn chỉ có ngày lấy từ `session_id`, không có giờ thực. |
 | `dim_sample_profile` | 1 tổ hợp cờ thực sự xuất hiện | `label_state` (Bình thường / Lỗi / Chưa có nhãn), `pos_issue`, `temp_issue`, `volt_issue`, `is_gap`, `any_value_issue` | Junk dimension (tr. 49) gom 7 cờ boolean và nhãn. Chỉ chứa tổ hợp có trong dữ liệu, ước tính dưới 100 dòng. |
@@ -122,7 +122,7 @@ View `mart_config_kpi` thì gom thẳng `fact_detector_eval` theo `config_key`. 
 - Lý do làm bảng này: một định nghĩa vi phạm cho cả trang chất lượng lẫn drill-down tới mẫu. Hiệu năng không phải lý do, vì 320 nghìn dòng là nhỏ.
 
 **`fact_coverage`** — factless coverage, grain: 1 phiên × động cơ dự kiến (31 × 6 = 186 dòng).
-- Cột: `has_file`, `declared_failure`.
+- Cột: `has_samples` (có ít nhất 1 mẫu), `declared_failure`. `dim_session` gồm cả phiên khai báo mà thiếu toàn bộ CSV.
 - Ghép với `fact_sample` để trả lời "cặp nào thiếu dữ liệu", tức điều đã không xảy ra (tr. 44).
 
 ## 3. Kiến trúc

@@ -1,0 +1,71 @@
+# Bản sao số (digital twin) 6 động cơ và bộ hỗ trợ ra quyết định.
+# Xem docs/digital_twin_ra_quyet_dinh.md. Tham số vật lý từng động cơ (τ, nhiệt nền, nhiễu)
+# được ƯỚC LƯỢNG TỪ KHO DỮ LIỆU khi chạy (src/twin/calibrate.py); các giá trị dưới đây là
+# giới hạn/giá trị dự phòng và tham số kịch bản.
+
+[physics]
+dt_s = 0.1                 # bước tích phân = chu kỳ lấy mẫu 10 Hz của bộ ghi thật
+tau_min_s = 40             # kẹp hằng số thời gian thân động cơ ước lượng được
+tau_max_s = 400
+tau_hot_s = 3.0            # điểm nóng cuộn dây/cảm biến: đỉnh 9 °C tắt trong ~6 s (phiên 20240426_140055)
+sag_mv_per_cps = 3000      # sụt áp (mV) trên mỗi 1 °C/s nhiệt dư do dòng điện (phiên 20240325_155003: −440 mV ở 0,14 °C/s)
+sensor_step = 1.0          # cảm biến nhiệt báo số nguyên °C như dữ liệu gốc
+
+[incidents]
+# Thoáng qua: biên độ đỉnh (°C) và thời lượng xung (s) lấy theo 18 báo động lịch sử (peak_rise 5–12 °C, 5–16 s).
+transient_amp = [5, 12]
+transient_pulse_s = [1.5, 4.0]
+transient_rate_per_min = 0.25      # tần suất trung bình cho cả robot (kịch bản ngẫu nhiên)
+# Hệ thống: nhiệt cân bằng mới vượt giới hạn thêm (°C); khởi phát dốc lên trong ramp_s.
+systemic_over_limit = [4, 12]
+ramp_s = [8, 20]
+first_systemic_s = [60, 180]       # thời điểm bắt đầu sự cố hệ thống trong kịch bản
+mtbf_systemic_s = 420              # kịch bản ngẫu nhiên: trung bình giữa hai sự cố hệ thống
+kappa_cooling = [2.0, 3.0]         # mất làm mát: hằng số thời gian tản nhiệt tăng κ lần
+reset_clears = { overload = 0.5, friction = 0.1, cooling = 0.0 }   # xác suất khởi động lại xóa được lỗi
+
+[actions]
+# load: hệ số tải; cooling: hệ số tản nhiệt; neighbor_load: tải dồn sang động cơ cặp.
+# cost: chi phí sản xuất (điểm) nếu giữ hành động trong cả tầm quyết định.
+delay_s = [1.0, 4.0]               # trễ chấp hành
+effect_spread = [0.7, 1.15]        # hiệu quả thực tế so với danh nghĩa
+cooling_boost = 1.6                # quạt/làm mát cưỡng bức khi hệ làm mát còn tốt
+cooling_boost_broken = 1.1         # ... khi chính hệ làm mát đã hỏng
+reduce_to = 0.6
+shift_to = 0.6
+shift_extra = 0.4                  # phần tải dồn sang động cơ cặp
+neighbors = [2, 1, 4, 3, 6, 5]     # động cơ cặp của 1..6 (cùng khớp/cùng trục)
+reset_off_s = 5.0
+reset_inrush_c = [3.0, 5.0]        # xung nhiệt dòng khởi động (°C đỉnh)
+repair_s = 90.0                    # thời gian bảo trì: động cơ dừng, xong thì hết lỗi
+cost = { wait = 0, boost_cooling = 3, shift_load = 8, reduce_load = 10, reset = 15, stop = 40, maintenance = 50, restore = 0 }
+
+[advisor]
+horizon_s = 120            # tầm mô phỏng phương án
+n_samples = 60             # số mẫu Monte Carlo mỗi phương án
+exceed_cost = 100          # chi phí nếu vượt giới hạn nhiệt (hư cách điện, dừng khẩn)
+excess_ref_c = 5           # vượt giới hạn trung bình bấy nhiêu °C suốt tầm mô phỏng = thêm 1 × exceed_cost
+                           # (lão hóa cách điện tăng theo mức vượt, không chỉ theo việc có vượt hay không)
+prior = { overload = 0.4, cooling = 0.3, friction = 0.3 }
+q_min_cps = 0.03           # nhiệt dư < mức này (°C/s) coi như không có nguồn nhiệt dai dẳng
+slope_window_s = 45        # cửa sổ Theil–Sen xu hướng chậm (xung thoáng qua ≤ 13 s < 29 % cửa sổ)
+baseline_window_s = [180, 90]   # nhiệt/áp nền = trước hiện tại 180…90 s
+sag_sd_mv = 90             # độ lệch chuẩn sụt áp quan sát (mV)
+response_sd_cps = 0.05     # độ lệch chuẩn phản ứng xu hướng sau hành động (°C/s)
+eval_after_s = 30          # chấm kết quả hành động sau bấy lâu
+trend_eps_cps = 0.02       # |xu hướng| nhỏ hơn mức này = giữ nguyên
+decision_horizon_s = 300   # "cần quyết định" khi dự kiến vượt giới hạn trong tầm này nếu giữ nguyên
+min_history_s = 120        # chưa đủ lịch sử thì không kết luận "theo dõi"/"cần quyết định"
+
+# Cổng xác nhận trước khi khuyến nghị can thiệp (giảm lệnh thừa). Cảm biến báo số nguyên nên động cơ
+# khỏe ấm dần sát giới hạn tạo bậc thang 1 °C; khi một bậc rơi vào cửa sổ 45 s, xu hướng bị ước lượng
+# gấp ~3 lần và "cần quyết định" nhấp nháy 10–20 s. Chỉ khuyến nghị can thiệp khi CẢ HAI điều kiện đúng:
+confirm_s = 30             # 1) "cần quyết định" giữ ≥ bấy nhiêu giây (kiểm mỗi confirm_step_s, cho lỡ 1 mốc)
+confirm_step_s = 5
+confirm_window_s = 120     # 2) xu hướng dài 120 s, neo vào điểm khởi phát (ít bị bậc thang đánh lừa), vẫn dự kiến vượt
+confirm_margin_c = 0.5     #    giới hạn + biên này trong decision_horizon_s
+# Bỏ qua cổng (can thiệp ngay) khi đã vượt giới hạn, hoặc nhiệt tăng nhanh (≥ mức này, tức ≥ 3,6 °C/phút
+# — nhanh gấp ~6 lần trôi nhiệt khi ấm máy) mà cận dưới dự báo vẫn vượt giới hạn.
+urgent_rate_cps = 0.06
+# ... hoặc xu hướng dài đã dự kiến vượt và sẽ chạm giới hạn trong ≤ bấy nhiêu giây (không kịp chờ đủ confirm_s).
+confirm_eta_s = 60

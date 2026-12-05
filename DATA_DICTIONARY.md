@@ -57,3 +57,39 @@ Cả hai tệp dùng sheet `Sheet1`. Ghép `Test id` với `session_id` trong c�
 - Dùng `(split, session_id, motor_id, sample_index)` để định danh mẫu. Sáu tệp trong mỗi phiên hiện có cùng chuỗi mốc đo. Kiểm tra điều kiện này trước khi ghép các động cơ theo thứ tự mẫu với dữ liệu bổ sung.
 - Giữ nhãn trống ở tập `test` và hiển thị **Chưa có nhãn**. Báo cáo đánh giá chỉ dùng các mẫu có nhãn `0` hoặc `1`.
 - Dữ liệu gốc có giá trị vị trí và điện áp âm, đồng thời có giá trị nhiệt độ trên 100 theo thang gốc. Gắn cờ chất lượng trước khi dùng các giá trị này cho cảnh báo. Các khoảng lọc minh họa trong `utility.py` phục vụ tiền xử lý của ví dụ Kaggle. Ngưỡng cảnh báo của dự án cần được cấu hình riêng.
+
+## 6. Bảng cảnh báo sớm trong kho (`sql/04_alert_facts.sql`)
+
+Tính từ `samples` bằng cùng mã với dashboard trực tiếp (`src/live/engine.py`), nên số trên
+trang lịch sử và trang trực tiếp luôn khớp. Không chia train/test: cột `split` chỉ để nối
+`dim_session`. Số dòng ghi ở đây là của kho build từ bộ dữ liệu đầy đủ.
+
+| Bảng | Loại | Grain (1 dòng =) | Số dòng | Ghi chú |
+|---|---|---|---|---|
+| `fact_motor_second` | Aggregate fact | 1 giây × phiên × động cơ | 32.460 | Tổng/đếm cộng được: `n_samples`, `temp_valid_sum`, `n_watch`, `n_alarm`, `n_issue`; `level_max`, `rise_max` là max trong giây. |
+| `fact_alert_event` | Transaction fact | 1 lần báo động (mức Cảnh báo/Nguy hiểm liên tục) | 18 | Cấu hình gốc. `is_false_alert` = 1/0, NULL nếu phiên chưa có sổ sự cố. `alert_count` = 1 để cộng. |
+| `fact_fault_episode` | Accumulating snapshot | 1 đoạn sự cố × ngưỡng | 228 | Mốc khởi phát, lần báo động đầu, độ trễ; `detected_within_deadline` dùng cho KPI "bắt kịp ≤ 15 s". |
+| `fact_detector_eval` | Periodic snapshot | 1 ngưỡng × phiên × động cơ | 2.232 | Số đếm cộng được (giờ-động cơ, báo động, báo giả, khởi phát quan sát được); tỷ lệ tính SUM/SUM ở tầng BI. |
+| `fact_forecast_eval` | Aggregate fact | 1 phiên × động cơ | 186 | Tổng sai số tuyệt đối của dự báo 30 s và của mốc "giữ nguyên"; `n_covered` cho độ phủ dải 80 %. |
+| `dim_motor_limit` | Outrigger của `dim_motor` | 1 động cơ | 6 | Giới hạn nhiệt từ `config/detector.toml` (`[severity] temp_limit`). |
+| `mart_detector_kpi` | View | 1 cấu hình ngưỡng | 12 | Bắt kịp, báo giả/giờ-động cơ, trung vị và P90 độ trễ, tỷ lệ thời gian Theo dõi; chỉ phiên có nhãn. |
+| `mart_session_motor` | View | 1 phiên × động cơ | 186 | Nguồn của trang Sức khỏe động cơ và heatmap phiên × động cơ. |
+
+Mức nghiêm trọng (`level`): 0 Bình thường, 1 Theo dõi, 2 Cảnh báo, 3 Nguy hiểm, 4 Mất tín hiệu.
+Định nghĩa từng mức ở `docs/dashboard_v3_canh_bao_som.md` mục 2.
+
+Lưu ý về mức 4 (Mất tín hiệu): trong kho, mức này chỉ ghi khi giá trị đo nằm ngoài [0, 100] liên tục
+≥ `stale_s`. Trên trang trực tiếp còn thêm trường hợp **không có mẫu mới** quá `stale_s` (bộ ghi dừng,
+đứt cáp). Khoảng hở dữ liệu trong lịch sử vì vậy không xuất hiện ở mức 4 của `fact_motor_second`.
+
+Nằm **trên giới hạn liên tục `over_limit_hold_s` (20 s)** thì lên mức 3, kể cả khi nhiệt tăng chậm (nóng do hệ thống).
+Một đợt liên tục trên giới hạn là một sự cố: đã lên mức 2 thì giữ ít nhất mức 2 cho tới khi xuống dưới giới hạn.
+Build lại kho với luật này vẫn ra đúng 18 báo động, cùng số báo giả, recall và độ trễ. Chỉ 3 báo động dài thêm 0,4–8,3 s.
+
+## 7. Dữ liệu mô phỏng (bản sao số)
+
+Không lưu trong kho và không sửa `data/raw`. Dữ liệu được sinh khi chạy, từ tham số ước lượng trên `samples`
+(`src/twin/calibrate.py`). Cột giống phiên thật: `motor_id, t, temperature` (số nguyên °C), `voltage` (mV), `position`.
+Nhãn sự cố là **trạng thái ẩn** của nhà máy mô phỏng. Bộ tư vấn không đọc được nó; trang Điều hành chỉ hiện ra sau khi lệnh đã được chấm.
+`python -m src.twin.evaluate` ghi `reports/twin/policy_episodes.csv` (1 dòng = 1 ca × chính sách) và
+`policy_actions.csv` (1 dòng = 1 lệnh, kèm phán quyết và nguyên nhân thật).

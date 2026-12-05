@@ -21,3 +21,30 @@ deadline_s = 15         # hạn "phát hiện kịp" tính từ khởi phát (s)
 # Phiên có đoạn lỗi rất dài; kịch bản exclude_heavy bỏ phiên này khỏi tập hiệu chỉnh.
 heavy_session = "20240325_155003"
 scenarios = ["include_heavy", "exclude_heavy"]
+
+[severity]
+# Phân mức cảnh báo sớm (docs/dashboard_v3_canh_bao_som.md mục 2).
+# Giới hạn nhiệt từng động cơ 1–6 (°C): phân vị 99,5 % mọi mẫu hợp lệ trong lịch sử,
+# không dùng nhãn. Kỹ sư bảo trì chỉnh trực tiếp ở đây.
+temp_limit = [66, 41, 47, 51, 55, 40]
+watch_rise = 2.5        # mức tăng 5 s (°C) coi là "đang tăng" → Theo dõi khi giữ watch_hold_s
+watch_hold_s = 2        # phải giữ liên tục bấy lâu mới lên Theo dõi (s)
+eta_show_s = 120        # chỉ hiện ETA khi dự báo chạm giới hạn trong khoảng này (s).
+                        # ETA chỉ để tham khảo, KHÔNG kích hoạt mức: dự báo 5–30 s chỉ ngang
+                        # mức "giữ nguyên" trên lịch sử (docs/dashboard_v3_canh_bao_som.md mục 2).
+clear_s = 5             # trễ hồi: phải hết điều kiện bấy lâu mới hạ mức (s)
+stale_s = 3             # không có mẫu mới quá lâu → Mất tín hiệu (s)
+over_limit_hold_s = 20  # trên giới hạn liên tục bấy lâu → Nguy hiểm, kể cả khi tăng chậm (nóng do hệ thống).
+                        # Kèm luật liên tục: đã báo động thì giữ ≥ Cảnh báo tới khi xuống dưới giới hạn.
+                        # Build lại kho (05/12/2026): vẫn 18 báo động, KPI không đổi; 3 báo động dài thêm
+                        # 0,4–8,3 s (alarm_s +6,4 s) vì nhiệt còn trên giới hạn. Mô phỏng: bắt được nóng chậm.
+
+[forecast]
+# Holt xu hướng tắt dần (damped) cập nhật trực tuyến trên trung vị 1 s, không cần huấn luyện.
+history_s = 90          # cửa sổ tính độ lệch sai số cho dải tin cậy, và độ dài vẽ trên biểu đồ (s)
+horizon_s = 60          # tầm dự báo (s)
+alpha = 0.5             # hệ số làm trơn mức
+beta = 0.05             # hệ số làm trơn xu hướng
+phi = 0.95              # hệ số tắt dần xu hướng (1 = Holt thường)
+z = 1.2816              # dải tin cậy 80 % (phân vị chuẩn 0,9)
+eval_horizon_s = 30     # tầm dùng để đo sai số rolling-origin (s)

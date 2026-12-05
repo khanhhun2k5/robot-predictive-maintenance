@@ -1,0 +1,135 @@
+{
+  "$schema-note": "Nguồn token duy nhất. src/dashboard/theme.py và design-preview.html đọc tệp này. Màu trạng thái và màu động cơ đã chạy dataviz/validate_palette.js --mode dark trên nền #191919: PASS. motor_light = bước sáng cùng palette cho hình xuất báo cáo nền trắng.",
+  "color": {
+    "surface": {
+      "page": "#0e1013",
+      "card": "#191919",
+      "raised": "#23262c",
+      "border": "rgba(255,255,255,0.10)"
+    },
+    "ink": {
+      "primary": "#efefef",
+      "secondary": "#9c9c9c",
+      "muted": "#6b6f76",
+      "on_warning": "#0b0b0b",
+      "on_fill": "#ffffff"
+    },
+    "chart": {
+      "grid": "#303030",
+      "axis": "#474747",
+      "deemphasis": "#5a5e66",
+      "normal_band": "rgba(156,156,156,0.12)",
+      "forecast": "#338ced",
+      "forecast_band": "rgba(51,140,237,0.20)",
+      "fault_band": "rgba(220,60,61,0.16)"
+    },
+    "status": {
+      "normal": "#8a8f98",
+      "watch": "#fbb315",
+      "alert": "#f18a59",
+      "critical": "#dc3c3d",
+      "offline": "#9887ef",
+      "good": "#0aac23"
+    },
+    "motor": {
+      "1": "#338ced",
+      "2": "#e76624",
+      "3": "#00a888",
+      "4": "#d28e05",
+      "5": "#e24d8b",
+      "6": "#0aac23"
+    },
+    "sequential": [
+      "#191919",
+      "#0e3d7e",
+      "#1757ac",
+      "#2370cd",
+      "#338ced",
+      "#6aabf1",
+      "#b6d5f8"
+    ],
+    "heat": [
+      "#191919",
+      "#3a2a12",
+      "#7a4a0c",
+      "#c77a10",
+      "#fbb315"
+    ],
+    "motor_light": {
+      "1": "#257de0",
+      "2": "#f47230",
+      "3": "#00b894",
+      "4": "#f2a600",
+      "5": "#ee7fac",
+      "6": "#008a17"
+    }
+  },
+  "status_meta": {
+    "normal": {
+      "label": "Bình thường",
+      "icon": ":material/check_circle:",
+      "rank": 0
+    },
+    "watch": {
+      "label": "Theo dõi",
+      "icon": ":material/visibility:",
+      "rank": 1
+    },
+    "alert": {
+      "label": "Cảnh báo",
+      "icon": ":material/warning:",
+      "rank": 2
+    },
+    "critical": {
+      "label": "Nguy hiểm",
+      "icon": ":material/local_fire_department:",
+      "rank": 3
+    },
+    "offline": {
+      "label": "Mất tín hiệu",
+      "icon": ":material/sensors_off:",
+      "rank": 4
+    }
+  },
+  "font": {
+    "family": "system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif",
+    "size": {
+      "hero": 56,
+      "tile": 40,
+      "kpi": 32,
+      "title": 18,
+      "body": 14,
+      "label": 12
+    },
+    "weight": {
+      "regular": 400,
+      "medium": 500,
+      "bold": 700
+    }
+  },
+  "space": {
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "xxl": 32
+  },
+  "radius": {
+    "card": 10,
+    "mark": 4,
+    "pill": 999
+  },
+  "mark": {
+    "line": 2,
+    "line_emphasis": 3,
+    "line_context": 1.2,
+    "marker": 8,
+    "gap": 2
+  },
+  "motion": {
+    "refresh_s": 1,
+    "refresh_heavy_s": 2,
+    "new_badge_s": 10
+  }
+}

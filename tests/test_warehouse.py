@@ -125,7 +125,8 @@ def test_every_named_query_runs(warehouse: MotorWarehouse) -> None:
     )
     lib = warehouse.library
     for name in lib.names():
-        if lib.source_of(name) in ("00_settings.sql", "01_build_tables.sql", "02_dimensions.sql"):
+        if lib.source_of(name) in ("00_settings.sql", "01_build_tables.sql", "02_dimensions.sql",
+                                  "03_facts.sql", "04_alert_facts.sql"):
             continue
         assert isinstance(warehouse.query(name, **params), pd.DataFrame), name
 
@@ -159,7 +160,9 @@ def test_is_stale(tmp_path: Path) -> None:
     assert is_stale(tmp_path / "missing.duckdb")
 
 
-@pytest.mark.parametrize("touched", ["02_dimensions.sql", "detector.toml", "data_motor_1.csv"])
+@pytest.mark.parametrize(
+    "touched", ["02_dimensions.sql", "03_facts.sql", "04_alert_facts.sql", "detector.toml", "data_motor_1.csv",
+                "engine.py"])
 def test_is_stale_tracks_dimension_sql_and_detector_config(tmp_path: Path, touched: str) -> None:
     import os
     import shutil
@@ -178,16 +181,20 @@ def test_is_stale_tracks_dimension_sql_and_detector_config(tmp_path: Path, touch
     config = shutil.copy(DETECTOR_CONFIG_FILE, tmp_path / "detector.toml")
     db = tmp_path / "motors.duckdb"
     db.write_bytes(b"")
+    engine_py = tmp_path / "engine.py"
+    engine_py.write_text("# mã sinh fact\n", encoding="utf-8")
 
-    inputs = [csv, config, *(sql_dir / name for name in BUILD_FILES)]
+    inputs = [csv, config, engine_py, *(sql_dir / name for name in BUILD_FILES)]
     for path in inputs:
         os.utime(path, (1_000, 1_000))
     os.utime(db, (2_000, 2_000))
-    kwargs = {"raw_dir": raw, "sql_dir": sql_dir, "config_file": config}
+    kwargs = {"raw_dir": raw, "sql_dir": sql_dir, "config_file": config, "code_files": (engine_py,)}
     assert not is_stale(db, **kwargs)
 
     target = {"02_dimensions.sql": sql_dir / "02_dimensions.sql",
-              "detector.toml": Path(config), "data_motor_1.csv": csv}[touched]
+              "03_facts.sql": sql_dir / "03_facts.sql",
+              "04_alert_facts.sql": sql_dir / "04_alert_facts.sql",
+              "detector.toml": Path(config), "data_motor_1.csv": csv, "engine.py": engine_py}[touched]
     os.utime(target, (3_000, 3_000))
     assert is_stale(db, **kwargs)
 
@@ -310,3 +317,135 @@ def test_dim_audit(warehouse: MotorWarehouse) -> None:
     assert a.rows_flagged >= 2 + 6
     assert len(a.sql_hash) == 16 and a.git_commit
     assert a.raw_mtime is not None and a.built_at >= a.raw_mtime
+
+
+# --------------------------------------------------------------------------- #
+# Fact cấp mẫu (sql/03_facts.sql)
+# --------------------------------------------------------------------------- #
+FACT_FOREIGN_KEYS = {
+    "fact_sample": {"session_key": "dim_session", "motor_key": "dim_motor", "date_key": "dim_date",
+                    "profile_key": "dim_sample_profile", "audit_key": "dim_audit"},
+    "fact_coverage": {"session_key": "dim_session", "motor_key": "dim_motor", "date_key": "dim_date",
+                      "audit_key": "dim_audit"},
+    "fact_quality_event": {"session_key": "dim_session", "motor_key": "dim_motor", "date_key": "dim_date",
+                           "rule_key": "dim_quality_rule", "audit_key": "dim_audit"},
+}
+
+
+@pytest.mark.parametrize(
+    ("fact", "column", "dim"),
+    [(f, c, d) for f, keys in FACT_FOREIGN_KEYS.items() for c, d in keys.items()],
+)
+def test_fact_foreign_keys_resolve_and_are_known(
+    warehouse: MotorWarehouse, fact: str, column: str, dim: str
+) -> None:
+    # Khóa ngoại không NULL, luôn có trong dimension, và dữ liệu sạch không rơi vào dòng -1.
+    bad = warehouse.sql(f"""
+        SELECT count(*) FILTER (WHERE f.{column} IS NULL)  AS n_null,
+               count(*) FILTER (WHERE d.{column} IS NULL)  AS n_orphan,
+               count(*) FILTER (WHERE f.{column} = -1)     AS n_unknown
+        FROM {fact} f LEFT JOIN {dim} d USING ({column})""").iloc[0]
+    assert (bad.n_null, bad.n_orphan, bad.n_unknown) == (0, 0, 0)
+
+
+def test_fact_sample_matches_samples(warehouse: MotorWarehouse) -> None:
+    n_samples = warehouse.sql("SELECT count(*) AS n FROM samples").n.iloc[0]
+    fact = warehouse.sql("SELECT * FROM fact_sample")
+    assert len(fact) == n_samples
+    assert not fact.duplicated(["session_key", "motor_key", "sample_index"]).any()
+    # Mọi mẫu khớp ngược về samples theo khóa tự nhiên (khóa gán sai → matched giảm).
+    r = warehouse.sql("""
+        SELECT count(*) AS matched,
+               count(*) FILTER (WHERE f.temperature IS DISTINCT FROM s.temperature
+                                   OR f.time_s IS DISTINCT FROM s.time_s) AS n_diff
+        FROM fact_sample f
+        JOIN dim_session ds USING (session_key)
+        JOIN samples s ON s.split = ds.split AND s.session_id = ds.session_id
+                      AND s.motor_id = f.motor_key AND s.sample_index = f.sample_index""").iloc[0]
+    assert (r.matched, r.n_diff) == (n_samples, 0)
+
+
+def test_fact_coverage_is_session_times_motor(warehouse: MotorWarehouse) -> None:
+    cov = warehouse.sql("""
+        SELECT ds.session_id, c.motor_key, c.has_samples, c.declared_failure
+        FROM fact_coverage c JOIN dim_session ds USING (session_key)""")
+    assert len(cov) == 2 * 6 and cov.has_samples.all()
+    failed = cov[cov.declared_failure == 1]
+    assert list(zip(failed.session_id, failed.motor_key)) == [("20240101_000001", 6)]
+
+
+def test_fact_coverage_flags_missing_motor_and_session(tmp_path: Path) -> None:
+    # Phiên 1 thiếu CSV động cơ 4; phiên 2 có trong conditions nhưng không có thư mục.
+    root = tmp_path / "raw"
+    _write_session(root, "train", "20240101_000001", glitch=False, labelled=True)
+    (root / "train" / "20240101_000001" / "data_motor_4.csv").unlink()
+    conditions = pd.DataFrame({"split": ["train", "train"],
+                               "session_id": ["20240101_000001", "20240102_000002"],
+                               "description": ["x", "y"], **{c: [pd.NA, pd.NA] for c in FAILURE_COLS}})
+    conditions[FAILURE_COLS] = conditions[FAILURE_COLS].astype("Int8")
+    db = build_warehouse(tmp_path / "m.duckdb", raw_dir=root, conditions=conditions)
+    with MotorWarehouse.open(db, raw_dir=root) as wh:
+        missing = wh.sql("""
+            SELECT ds.session_id, c.motor_key FROM fact_coverage c JOIN dim_session ds USING (session_key)
+            WHERE NOT c.has_samples ORDER BY 1, 2""")
+        status = wh.sql("SELECT label_status FROM dim_session WHERE session_id = '20240102_000002'")
+    assert list(zip(missing.session_id, missing.motor_key)) == (
+        [("20240101_000001", 4)] + [("20240102_000002", m) for m in range(1, 7)])
+    assert list(status.label_status) == ["Không có mẫu"]
+
+
+QUALITY_FLAGS = ["pos_out_of_range", "temp_out_of_range", "volt_out_of_range",
+                 "pos_spike", "temp_spike", "volt_spike", "is_gap"]
+
+
+def test_fact_quality_event_matches_sample_flags(warehouse: MotorWarehouse) -> None:
+    # Cùng tập (phiên, động cơ, mẫu, luật) ở cả hai phía, không chỉ cùng số lượng.
+    from_flags = " UNION ALL ".join(
+        f"SELECT split, session_id, motor_id, sample_index, '{f}' AS rule_code FROM samples WHERE {f}"
+        for f in QUALITY_FLAGS)
+    from_fact = """
+        SELECT ds.split, ds.session_id, CAST(e.motor_key AS TINYINT), e.sample_index, q.rule_code
+        FROM fact_quality_event e
+        JOIN dim_session ds USING (session_key) JOIN dim_quality_rule q USING (rule_key)"""
+    for a, b in ((from_flags, from_fact), (from_fact, from_flags)):
+        assert warehouse.sql(f"SELECT count(*) AS n FROM (({a}) EXCEPT ALL ({b}))").n.iloc[0] == 0
+    assert warehouse.sql("SELECT count(*) AS n FROM fact_quality_event").n.iloc[0] > 0
+
+
+def test_fact_quality_event_deviation(warehouse: MotorWarehouse) -> None:
+    ev = warehouse.sql("""
+        SELECT q.rule_code, q.bound_high, e.motor_key, e.observed_value, e.deviation
+        FROM fact_quality_event e JOIN dim_quality_rule q USING (rule_key)""")
+    assert ev.deviation.notna().all() and (ev.deviation > 0).all()
+    by_rule = ev.set_index("rule_code")
+    temp = by_rule.loc[["temp_out_of_range"]].iloc[0]
+    assert (temp.observed_value, temp.deviation) == (255, 155)   # 255 − biên trên 100
+    # Gai nhiệt ở động cơ 2, mẫu 10: cửa sổ 5 mẫu là 31, 31, 255, 32, 32 → median 32.
+    spike = ev[(ev.rule_code == "temp_spike") & (ev.motor_key == 2)].iloc[0]
+    assert spike.deviation == pytest.approx(abs(255 - 32) - spike.bound_high)
+    # Khoảng hở ở mẫu cuối: dt = 1.1 s.
+    gap = ev[ev.rule_code == "is_gap"]
+    assert len(gap) == 6
+    assert gap.deviation.to_numpy() == pytest.approx(1.1 - gap.bound_high.to_numpy())
+
+
+def test_samples_order_is_stable_when_time_ties(tmp_path: Path) -> None:
+    # Hai mẫu cùng time: sample_index và median5 phải theo cùng một thứ tự xác định.
+    root = tmp_path / "raw"
+    folder = root / "train" / "20240101_000001"
+    folder.mkdir(parents=True)
+    for motor in range(1, 7):
+        rows = [f"{100 + i * 0.1:.3f},500,{30 if i != 5 else 90},7200,0" for i in range(10)]
+        rows.insert(5, f"{100 + 0.5:.3f},500,31,7200,0")   # trùng time với mẫu i = 5
+        (folder / f"data_motor_{motor}.csv").write_text(
+            "time,position,temperature,voltage,label\n" + "\n".join(rows) + "\n", encoding="utf-8")
+    conditions = pd.DataFrame({"split": ["train"], "session_id": ["20240101_000001"],
+                               "description": ["x"], **{c: [pd.NA] for c in FAILURE_COLS}})
+    conditions[FAILURE_COLS] = conditions[FAILURE_COLS].astype("Int8")
+    db = build_warehouse(tmp_path / "m.duckdb", raw_dir=root, conditions=conditions)
+    with MotorWarehouse.open(db, raw_dir=root) as wh:
+        tied = wh.sql("""SELECT sample_index, temperature FROM samples
+                         WHERE motor_id = 1 AND sample_index IN (5, 6) ORDER BY sample_index""")
+        ev = wh.sql("SELECT deviation FROM fact_quality_event")
+    assert list(tied.temperature) == [31, 90]   # khóa phụ: temperature tăng dần
+    assert (ev.deviation > 0).all()

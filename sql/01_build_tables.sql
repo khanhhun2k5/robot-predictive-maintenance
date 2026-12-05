@@ -38,15 +38,21 @@ WITH ordered AS (
         median(voltage)     OVER w5                            AS volt_med5,
         median(position)    OVER w5                            AS pos_med5
     FROM raw_samples
+    -- Khóa phụ sau time: khi time trùng, w và w5 vẫn xếp cùng một thứ tự ổn định
+    -- (dòng trùng mọi cột thì thứ tự không đổi giá trị).
     WINDOW
-        w  AS (PARTITION BY split, session_id, motor_id ORDER BY time),
-        w5 AS (PARTITION BY split, session_id, motor_id ORDER BY time
+        w  AS (PARTITION BY split, session_id, motor_id
+               ORDER BY time, position, temperature, voltage, label),
+        w5 AS (PARTITION BY split, session_id, motor_id
+               ORDER BY time, position, temperature, voltage, label
                ROWS BETWEEN 2 PRECEDING AND 2 FOLLOWING)
 ), flagged AS (
     SELECT
         split, session_id, motor_id, sample_index,
         time AS time_s, elapsed_s, dt_s,
         position, temperature, voltage, label,
+        -- median5 giữ lại để fact_quality_event tính deviation đúng giá trị đã bật cờ gai.
+        pos_med5, temp_med5, volt_med5,
         NOT (position    BETWEEN getvariable('pos_min')  AND getvariable('pos_max'))  AS pos_out_of_range,
         NOT (temperature BETWEEN getvariable('temp_min') AND getvariable('temp_max')) AS temp_out_of_range,
         NOT (voltage     BETWEEN getvariable('volt_min') AND getvariable('volt_max')) AS volt_out_of_range,
