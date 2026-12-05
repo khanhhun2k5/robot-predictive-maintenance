@@ -1,73 +1,65 @@
 """Đối chiếu cửa sổ 5 và 10 giây và ghi cảnh báo trên các phiên chưa có nhãn."""
 
-import matplotlib
 import numpy as np
 import pandas as pd
 
+from src.alerts.plots import plot_onset_diagnostics
 from src.alerts.replay import (
-    DEFAULT_DB_PATH, HEAVY_SESSION, PROJECT_ROOT, SCENARIOS, alert_starts, alert_state,
-    out_of_session, read_samples, score_candidates, summarize, temperature_rise,
+    DEFAULT_DB_PATH, HEAVY_SESSION, LOOKBACK_S, PROJECT_ROOT, SCENARIOS, alert_starts, alert_state,
+    episode_bounds, out_of_session, read_samples, score_candidates, summarize, temperature_rise,
 )
-
-matplotlib.use("Agg")
-from matplotlib import pyplot as plt
+from src.reporting import publication_style, save_figure
 
 OUTPUT = PROJECT_ROOT / "reports" / "alert_followup"
 WINDOWS = (5, 10)
 BASE_THRESHOLD = 5
 DEADLINE_S = 15
+CONTEXT_S = 15
 
 
-def diagnose(samples):
+def onset_traces(samples, session_id=HEAVY_SESSION):
+    """Chuỗi quanh mỗi mốc 0 → 1 quan sát được (bỏ đợt bắt đầu ngay đầu chuỗi)."""
     traces = []
-    for motor, group in samples[samples.session_id == HEAVY_SESSION].groupby("motor_id"):
-        t = group.elapsed_s.to_numpy()
+    for motor, group in samples[samples.session_id == session_id].groupby("motor_id"):
+        t = group.elapsed_s.to_numpy(dtype=float)
         x = group.temperature.to_numpy(dtype=float)
-        y = group.label.to_numpy()
         rises = {w: temperature_rise(t, x, w) for w in WINDOWS}
-        starts = np.flatnonzero((y == 1) & (np.r_[0, y[:-1]] == 0))
-        stops = np.flatnonzero((y == 1) & (np.r_[y[1:], 0] == 0)) + 1
-        for start, stop in zip(starts, stops):
+        index = np.arange(len(t))
+        for start, stop in zip(*episode_bounds(group.label.to_numpy())):
             if start == 0:
                 continue
             relative = t - t[start]
-            around = (relative >= -15) & (relative <= DEADLINE_S)
-            within = (np.arange(len(t)) >= start) & (np.arange(len(t)) < stop)
+            around = (relative >= -CONTEXT_S) & (relative <= DEADLINE_S)
+            within = (index >= start) & (index < stop)
             scored = within & (relative <= DEADLINE_S)
-            traces.append((
-                motor, t[start], relative[around], x[around], within[around],
-                {w: rises[w][around] for w in WINDOWS},
-                {w: pd.Series(rises[w][scored]).max() for w in WINDOWS},
-                int(np.count_nonzero(scored & ((x < 0) | (x > 100) | ~np.isfinite(x)))),
-                int(np.count_nonzero(scored & ~np.isfinite(rises[5]))),
+            traces.append(dict(
+                session_id=session_id, motor_id=int(motor), onset_s=float(t[start]),
+                relative_s=relative[around], temperature=x[around], within=within[around],
+                rises={w: rises[w][around] for w in WINDOWS},
+                peaks={w: pd.Series(rises[w][scored]).max() for w in WINDOWS},
+                invalid=int(np.count_nonzero(scored & ((x < 0) | (x > 100) | ~np.isfinite(x)))),
+                unavailable=int(np.count_nonzero(scored & ~np.isfinite(rises[5]))),
             ))
-    rows = []
-    fig, axes = plt.subplots(len(traces), 2, figsize=(11, 2.05 * len(traces)),
-                             sharex=True, squeeze=False, layout="constrained")
-    fig.suptitle(f"Mốc khởi phát quan sát được · Phiên {HEAVY_SESSION}")
-    for axes_row, trace in zip(axes, traces):
-        motor, onset, relative, x, within, rises, peaks, invalid, unavailable = trace
-        rows.append(dict(session_id=HEAVY_SESSION, motor_id=motor, onset_s=onset,
-                         peak_rise_5s=peaks[5], peak_rise_10s=peaks[10],
-                         invalid_temperature_samples=invalid, unavailable_5s_score=unavailable))
-        temp, rise = axes_row
-        for ax in axes_row:
-            ax.axvspan(0, relative[within][-1], color="#ffe4aa", alpha=.6)
-            ax.axvline(0, color="#49566c", linewidth=.9, linestyle=":")
-            ax.grid(axis="y", alpha=.2)
-        temp.plot(relative, x, color="#344b64", linewidth=1)
-        temp.set_ylabel(f"M{motor} · {onset:.2f} s")
-        for window, color in zip(WINDOWS, ("#087886", "#be5429")):
-            rise.plot(relative, rises[window], color=color, label=f"Cửa sổ {window} s")
-        rise.axhline(BASE_THRESHOLD, color="#49566c", linestyle="--", label="Ngưỡng 5")
-    axes[0, 0].set_title("Nhiệt độ gốc")
-    axes[0, 1].set_title("Mức tăng nhiệt")
-    axes[0, 1].legend(loc="lower left", fontsize=8, ncol=3)
-    for ax in axes[-1]:
-        ax.set_xlabel("Giây so với lúc nhãn chuyển 0 → 1")
-    fig.savefig(OUTPUT / "onset_diagnostics.png", dpi=160)
-    plt.close(fig)
-    return pd.DataFrame(rows)
+    return traces
+
+
+def diagnostics_table(traces):
+    columns = ["session_id", "motor_id", "onset_s", "peak_rise_5s", "peak_rise_10s",
+               "invalid_temperature_samples", "unavailable_5s_score"]
+    return pd.DataFrame([dict(
+        session_id=tr["session_id"], motor_id=tr["motor_id"], onset_s=tr["onset_s"],
+        peak_rise_5s=tr["peaks"][5], peak_rise_10s=tr["peaks"][10],
+        invalid_temperature_samples=tr["invalid"], unavailable_5s_score=tr["unavailable"],
+    ) for tr in traces], columns=columns)
+
+
+def diagnose(samples, output=OUTPUT):
+    """Lưu hình quanh mốc khởi phát (PNG + PDF) và trả về bảng chẩn đoán."""
+    traces = onset_traces(samples)
+    with publication_style():
+        fig = plot_onset_diagnostics(traces, BASE_THRESHOLD, HEAVY_SESSION)
+        save_figure(fig, "onset_diagnostics", directory=output)
+    return diagnostics_table(traces)
 
 
 def compare(samples):
@@ -104,7 +96,7 @@ def log_unlabeled(samples):
         active = alert_state(time, rise, BASE_THRESHOLD)
         starts = time[alert_starts(active)]
         rows.append(dict(session_id=session, motor_id=motor, threshold=BASE_THRESHOLD,
-                         lookback_s=5, alerts=len(starts),
+                         lookback_s=LOOKBACK_S, alerts=len(starts),
                          alert_times_s=" | ".join(f"{t:.6f}" for t in starts)))
     return pd.DataFrame(rows)
 

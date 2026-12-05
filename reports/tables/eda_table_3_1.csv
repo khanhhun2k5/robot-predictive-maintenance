@@ -1,0 +1,4 @@
+﻿split,label,n,pct
+test,Chưa có nhãn,84942,100
+train,0,218791,92.77
+train,1,17063,7.23

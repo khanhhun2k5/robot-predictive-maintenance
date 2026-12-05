@@ -35,6 +35,27 @@ python -m pip install duckdb pandas numpy openpyxl
 python -c "from src.ingestion.warehouse import build_warehouse; build_warehouse()"
 ```
 
+## Hình và bảng báo cáo
+
+Mọi hình được lưu hai định dạng cùng tên: PNG 300 dpi (chèn slide) và PDF vector có nhúng
+phông (in báo cáo). Bảng quan trọng được lưu ở CSV UTF-8 (mở được trong Excel) và Markdown.
+Phong cách chung nằm ở `src/reporting`.
+
+| Thư mục | Nội dung | Tạo bởi |
+|---|---|---|
+| `reports/figures/` | Hình EDA (`1_1_sessions`, …, `6_6_by_date`) | `EDA.ipynb` |
+| `reports/figures/alerts/` | Quét ngưỡng, so sánh cửa sổ, độ trễ, nhật ký phiên test | `python -m src.alerts.report` |
+| `reports/alert_followup/onset_diagnostics.{png,pdf}` | Chuỗi quanh mốc khởi phát bị bỏ sót | `python -m src.alerts.followup` |
+| `reports/tables/` | `eda_table_<mục>_<số>` và `alert_*` | `EDA.ipynb`, `python -m src.alerts.report` |
+
+Thứ tự chạy lại phần cảnh báo: `src.alerts.replay` → `src.alerts.followup` →
+`src.alerts.evaluation` → `src.alerts.report` (notebook `Alert_Replay.ipynb` làm theo đúng thứ tự này).
+
+```powershell
+python -m pip install duckdb pandas numpy openpyxl matplotlib seaborn scipy tabulate pytest
+python -m pytest -q
+```
+
 ## Đồ thị tri thức
 
 Mở [graph.html](graphify-out/graph.html) trong trình duyệt hoặc đọc

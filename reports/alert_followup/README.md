@@ -1,6 +1,6 @@
 # Kiểm tra các đợt bỏ sót và so sánh cửa sổ
 
-Trong tối đa 15 giây đầu còn mang nhãn `1` của mỗi đợt ở phiên `20240325_155003`, mức tăng 5 giây lớn nhất lần lượt là 2, −1, 1, 4 và 2 trên thang nhiệt độ gốc. Cả năm đợt đều dưới ngưỡng 5. Các mẫu trong các đoạn này có nhiệt độ hợp lệ và đều tính được mức tăng 5 giây. Với cửa sổ 10 giây, chỉ đợt M5 chạm mức 5. [Biểu đồ quanh mốc khởi phát](onset_diagnostics.png) · [Dữ liệu chẩn đoán](onset_diagnostics.csv)
+Trong tối đa 15 giây đầu còn mang nhãn `1` của mỗi đợt ở phiên `20240325_155003`, mức tăng 5 giây lớn nhất lần lượt là 2, −1, 1, 4 và 2 trên thang nhiệt độ gốc. Cả năm đợt đều dưới ngưỡng 5. Các mẫu trong các đoạn này có nhiệt độ hợp lệ và đều tính được mức tăng 5 giây. Với cửa sổ 10 giây, chỉ đợt M5 chạm mức 5. [Biểu đồ quanh mốc khởi phát](onset_diagnostics.png) ([PDF](onset_diagnostics.pdf)) · [Dữ liệu chẩn đoán](onset_diagnostics.csv)
 
 | Cửa sổ | Hiệu chỉnh | Phát hiện trong 15 s trên 23 phiên | Cảnh báo giả | Cảnh báo giả/giờ-động cơ | Trễ trung vị |
 |---|---|---:|---:|---:|---:|

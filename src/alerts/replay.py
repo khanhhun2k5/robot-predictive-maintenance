@@ -56,12 +56,19 @@ def alert_starts(active):
     return active & ~np.r_[False, active[:-1]]
 
 
+def episode_bounds(label):
+    """Chỉ số bắt đầu và chỉ số sau mẫu cuối của mỗi chuỗi nhãn 1 liên tiếp."""
+    label = np.asarray(label)
+    starts = np.flatnonzero((label == 1) & (np.r_[0, label[:-1]] != 1))
+    stops = np.flatnonzero((label == 1) & (np.r_[label[1:], 0] != 1)) + 1
+    return starts, stops
+
+
 def evaluate(time, label, active):
     """Chấm theo mốc bật và theo thời gian giữ trạng thái."""
     duration = observed_durations(time)
     starts = alert_starts(active)
-    episode_starts = np.flatnonzero((label == 1) & (np.r_[0, label[:-1]] == 0))
-    episode_stops = np.flatnonzero((label == 1) & (np.r_[label[1:], 0] == 0)) + 1
+    episode_starts, episode_stops = episode_bounds(label)
     episodes = []
     for number, (start, stop) in enumerate(zip(episode_starts, episode_stops), 1):
         emitted = time[start:stop][starts[start:stop]]
