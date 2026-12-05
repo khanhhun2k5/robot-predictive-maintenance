@@ -56,6 +56,28 @@ python -m pip install duckdb pandas numpy openpyxl matplotlib seaborn scipy tabu
 python -m pytest -q
 ```
 
+## Dashboard
+
+```powershell
+python -m pip install streamlit plotly
+streamlit run app.py
+```
+
+Cần kho `data/processed/motors.duckdb` và các CSV trong `reports/` (chạy pipeline cảnh báo ở trên trước).
+Ngưỡng, cửa sổ và giá trị mặc định nằm ở `config/dashboard.toml`.
+
+| Trang | Trả lời câu hỏi |
+|---|---|
+| Tổng quan | Quy tắc cảnh báo đạt bao nhiêu (leave-one-session-out), phiên–động cơ nào lỗi/bỏ sót/cảnh báo giả |
+| Giám sát phiên | Nhiệt độ và mức tăng nhiệt của từng động cơ; kéo ngưỡng để phát lại cảnh báo ngay |
+| Phiên test | Cảnh báo trên 8 phiên chưa có nhãn (không chấm điểm) |
+| Đánh giá cảnh báo | Đánh đổi theo ngưỡng, cửa sổ 5 s và 10 s, độ trễ, ngưỡng được chọn |
+| Chất lượng dữ liệu | Quy tắc vi phạm và phiên–động cơ có nhiều mẫu lỗi |
+
+Mã nằm ở `src/dashboard/` (`data.py`, `charts.py` là hàm thuần, kiểm thử được; `cache.py` bọc
+cache Streamlit). Quy tắc cảnh báo gọi thẳng `src.alerts.replay`, chỉ số đọc từ CSV báo cáo nên
+khớp với bảng kết quả chính.
+
 ## Đồ thị tri thức
 
 Mở [graph.html](graphify-out/graph.html) trong trình duyệt hoặc đọc

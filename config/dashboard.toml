@@ -1,0 +1,16 @@
+# Cấu hình dashboard giám sát nhiệt động cơ.
+# Ngưỡng và cửa sổ mặc định trùng cấu hình gốc của báo cáo
+# (src.alerts.followup.BASE_THRESHOLD = 5, src.alerts.replay.LOOKBACK_S = 5).
+# Hạn "phát hiện trong 15 s" lấy từ src.alerts.followup.DEADLINE_S, không cấu hình ở đây.
+
+[alerts]
+default_threshold = 5.0   # mức tăng nhiệt (thang gốc servo) để bật cảnh báo
+threshold_min = 0.5
+threshold_max = 12.0
+threshold_step = 0.5
+lookback_options = [5, 10] # cửa sổ so sánh (s) đã được đánh giá trong báo cáo
+default_lookback = 5
+
+[display]
+default_split = "train"
+default_scenario = "include_heavy"
