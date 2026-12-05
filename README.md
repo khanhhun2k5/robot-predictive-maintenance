@@ -27,4 +27,5 @@ Các tệp đo có dạng `data/raw/<train|test>/<mã phiên>/data_motor_<1–6>
 ## Tiến độ:
 * Chọn dataset, xử lý bằng SQL, và khám phá dữ liệu.
 * Chạy một số mô hình phân tích, đang trong quá trình đánh giá.
-* Tiếp theo: thiết kế giao diện dashboard
+* Đã thiết kế giao diện dashboard
+* Tiếp theo: Chỉnh sửa và hoàn thiện
