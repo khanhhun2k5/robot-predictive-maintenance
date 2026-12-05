@@ -17,7 +17,10 @@ Ví dụ::
 
 from __future__ import annotations
 
+import hashlib
 import re
+import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 from string import Template
 from typing import Mapping
@@ -25,6 +28,13 @@ from typing import Mapping
 import duckdb
 import pandas as pd
 
+from src.alerts.detector_config import (
+    DETECTOR,
+    DETECTOR_CONFIG_FILE,
+    SCENARIO_KEYS,
+    SCENARIO_LABELS,
+    DetectorConfig,
+)
 from src.paths import (
     PROCESSED_DATA_DIR,
     PROJECT_ROOT,
@@ -37,6 +47,8 @@ SQL_DIR = PROJECT_ROOT / "sql"
 DEFAULT_DB_PATH = PROCESSED_DATA_DIR / "motors.duckdb"
 SETTINGS_FILE = "00_settings.sql"
 BUILD_FILE = "01_build_tables.sql"
+DIMENSIONS_FILE = "02_dimensions.sql"
+BUILD_FILES = (SETTINGS_FILE, BUILD_FILE, DIMENSIONS_FILE)
 
 _NAME_LINE = re.compile(r"^--\s*name:\s*([A-Za-z_]\w*)\s*$", re.MULTILINE)
 _FORBIDDEN_IN_PARAM = (";", "--", "/*", "*/")
@@ -153,17 +165,82 @@ def _newest_source_mtime(raw_dir: Path) -> float:
     return max(f.stat().st_mtime for f in files)
 
 
-def is_stale(db_path: Path = DEFAULT_DB_PATH, raw_dir: Path = RAW_DATA_DIR) -> bool:
-    """Kho chưa có, hoặc cũ hơn dữ liệu gốc / tệp SQL dựng bảng."""
+def is_stale(
+    db_path: Path = DEFAULT_DB_PATH,
+    raw_dir: Path = RAW_DATA_DIR,
+    sql_dir: Path = SQL_DIR,
+    config_file: Path = DETECTOR_CONFIG_FILE,
+) -> bool:
+    """Kho chưa có, hoặc cũ hơn dữ liệu gốc / tệp SQL dựng bảng / cấu hình bộ phát hiện."""
     db_path = Path(db_path)
     if not db_path.exists():
         return True
     newest_input = max(
         _newest_source_mtime(Path(raw_dir)),
-        (SQL_DIR / BUILD_FILE).stat().st_mtime,
-        (SQL_DIR / SETTINGS_FILE).stat().st_mtime,
+        *((Path(sql_dir) / name).stat().st_mtime for name in BUILD_FILES),
+        Path(config_file).stat().st_mtime,
     )
     return db_path.stat().st_mtime < newest_input
+
+
+def detector_grid(config: DetectorConfig = DETECTOR) -> pd.DataFrame:
+    """Lưới (ngưỡng × lookback) của config/detector.toml — nguồn của dim_detector_config."""
+    return pd.DataFrame(
+        [
+            {
+                "threshold": float(t), "lookback_s": float(w),
+                "smooth_s": float(config.smooth_s), "hold_s": float(config.hold_s),
+                "max_gap_s": float(config.max_gap_s), "deadline_s": float(config.deadline_s),
+                "is_base_config": t == config.base_threshold and w == config.lookback_s,
+            }
+            for t, w in config.grid()
+        ]
+    )
+
+
+def scenario_rows(config: DetectorConfig = DETECTOR) -> pd.DataFrame:
+    """Kịch bản hiệu chỉnh khai báo trong config — nguồn của dim_calibration_scenario."""
+    return pd.DataFrame(
+        [
+            {
+                "scenario_key": SCENARIO_KEYS[code],
+                "scenario_code": code,
+                "scenario_label": SCENARIO_LABELS[code],
+                "heavy_in_calibration": code == "include_heavy",
+            }
+            for code in config.scenarios
+        ]
+    )
+
+
+def _git_commit() -> str:
+    try:
+        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=PROJECT_ROOT,
+                             capture_output=True, text=True, timeout=10, check=True)
+        return out.stdout.strip() or "unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
+def build_fingerprint(sql_dir: Path = SQL_DIR, config_file: Path = DETECTOR_CONFIG_FILE) -> str:
+    """SHA-256 của các tệp SQL dựng kho và cấu hình bộ phát hiện."""
+    h = hashlib.sha256()
+    for path in [*(Path(sql_dir) / name for name in BUILD_FILES), Path(config_file)]:
+        h.update(path.name.encode())
+        h.update(path.read_bytes())
+    return h.hexdigest()[:16]
+
+
+def audit_row(raw_dir: Path, sql_dir: Path = SQL_DIR) -> pd.DataFrame:
+    """Thông tin lần build cho dim_audit."""
+    # DuckDB lưu TIMESTAMP không múi giờ → ghi giờ UTC rồi bỏ tzinfo.
+    return pd.DataFrame([{
+        "built_at": datetime.now(UTC).replace(tzinfo=None),
+        "git_commit": _git_commit(),
+        "sql_hash": build_fingerprint(sql_dir),
+        "raw_mtime": datetime.fromtimestamp(_newest_source_mtime(Path(raw_dir)), UTC)
+        .replace(tzinfo=None),
+    }])
 
 
 def _run_file(con: duckdb.DuckDBPyConnection, path: Path, params: Mapping[str, object]) -> None:
@@ -178,7 +255,8 @@ def build_warehouse(
     sql_dir: Path = SQL_DIR,
 ) -> Path:
     """Đọc CSV + xlsx một lần và ghi các bảng ``samples``, ``conditions``,
-    ``condition_failures`` cùng view ``samples_enriched`` vào ``db_path``."""
+    ``condition_failures``, view ``samples_enriched`` và các bảng ``dim_*``
+    (sql/02_dimensions.sql) vào ``db_path``."""
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = db_path.with_suffix(".building.duckdb")
@@ -188,6 +266,7 @@ def build_warehouse(
     params = {
         "raw_dir": Path(raw_dir).resolve().as_posix(),
         "processed_dir": db_path.parent.resolve().as_posix(),
+        "heavy_session": DETECTOR.heavy_session,
     }
     con = duckdb.connect(str(tmp_path))
     try:
@@ -195,6 +274,13 @@ def build_warehouse(
         con.register("conditions_src", conditions_df)
         _run_file(con, Path(sql_dir) / BUILD_FILE, params)
         con.unregister("conditions_src")
+        con.register("detector_src", detector_grid())
+        con.register("scenario_src", scenario_rows())
+        con.register("audit_src", audit_row(raw_dir, sql_dir))
+        _run_file(con, Path(sql_dir) / DIMENSIONS_FILE, params)
+        con.unregister("detector_src")
+        con.unregister("scenario_src")
+        con.unregister("audit_src")
         con.execute("CHECKPOINT")
     finally:
         con.close()

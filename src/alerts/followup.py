@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 
+from src.alerts.detector_config import DETECTOR
 from src.alerts.plots import plot_onset_diagnostics
 from src.alerts.replay import (
     DEFAULT_DB_PATH, HEAVY_SESSION, LOOKBACK_S, PROJECT_ROOT, SCENARIOS, alert_starts, alert_state,
@@ -11,9 +12,9 @@ from src.alerts.replay import (
 from src.reporting import publication_style, save_figure
 
 OUTPUT = PROJECT_ROOT / "reports" / "alert_followup"
-WINDOWS = (5, 10)
-BASE_THRESHOLD = 5
-DEADLINE_S = 15
+WINDOWS = DETECTOR.windows
+BASE_THRESHOLD = DETECTOR.base_threshold
+DEADLINE_S = DETECTOR.deadline_s
 CONTEXT_S = 15
 
 

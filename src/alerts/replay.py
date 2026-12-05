@@ -9,16 +9,18 @@ import duckdb
 import numpy as np
 import pandas as pd
 
+from src.alerts.detector_config import DETECTOR
 from src.ingestion.warehouse import DEFAULT_DB_PATH
 from src.paths import PROJECT_ROOT
 
-HEAVY_SESSION = "20240325_155003"
-THRESHOLDS = (0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12)
-LOOKBACK_S = 5
-SMOOTH_S = 1
-HOLD_S = 0.5
-MAX_GAP_S = 1
-SCENARIOS = ("include_heavy", "exclude_heavy")
+# Tham số đọc từ config/detector.toml; giữ tên hằng cho các module đang import.
+HEAVY_SESSION = DETECTOR.heavy_session
+THRESHOLDS = DETECTOR.thresholds
+LOOKBACK_S = DETECTOR.lookback_s
+SMOOTH_S = DETECTOR.smooth_s
+HOLD_S = DETECTOR.hold_s
+MAX_GAP_S = DETECTOR.max_gap_s
+SCENARIOS = DETECTOR.scenarios
 
 
 def temperature_rise(time, temperature, lookback_s=LOOKBACK_S):

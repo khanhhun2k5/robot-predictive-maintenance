@@ -1,0 +1,23 @@
+# Cấu hình bộ phát hiện tăng nhiệt — nguồn duy nhất cho replay, đánh giá,
+# kho DuckDB (dim_detector_config) và dashboard.
+# Xem docs/ke_hoach_dashboard_v2.md, ADR-3.
+#
+# Giữ nguyên kiểu số như hằng cũ trong mã (số nguyên viết không có ".0")
+# để các CSV báo cáo xuất ra không đổi định dạng.
+
+[detector]
+# Lưới ngưỡng (mức tăng nhiệt, thang gốc servo) dùng để chọn ngưỡng LOSO.
+# Giữ lưới 12 giá trị cũ cho tới khi test parity xanh (bước 3b mới đổi).
+thresholds = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12]
+lookback_s = 5          # cửa sổ so sánh mặc định (s)
+windows = [5, 10]       # các cửa sổ lookback được đánh giá
+smooth_s = 1            # trung vị trượt trước khi tính mức tăng (s)
+hold_s = 0.5            # phải vượt ngưỡng liên tục bấy lâu mới bật cảnh báo (s)
+max_gap_s = 1           # khoảng hở lớn hơn mức này cắt chuỗi đo (s)
+base_threshold = 5      # ngưỡng của cấu hình gốc trong báo cáo
+deadline_s = 15         # hạn "phát hiện kịp" tính từ khởi phát (s)
+
+[calibration]
+# Phiên có đoạn lỗi rất dài; kịch bản exclude_heavy bỏ phiên này khỏi tập hiệu chỉnh.
+heavy_session = "20240325_155003"
+scenarios = ["include_heavy", "exclude_heavy"]
